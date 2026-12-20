@@ -4,8 +4,6 @@ writes its run-length encoding to the output dir under the same case id."""
 import os
 from operator import eq
 
-ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
-TABLE = {ord(c): c + '1' for c in ALPHABET}
 COUNTS = tuple(map(str, range(1000)))
 CLEN = 1000
 
@@ -21,10 +19,12 @@ def encode(data):
     if (d[-1] == b0 and d[n >> 1] == b0 and d[n >> 2] == b0
             and d[(3 * n) >> 2] == b0 and d.count(b0) == n):
         return d[:1] + str(n).encode('ascii')
-    # Fast path: every run has length 1, so map each letter to letter + '1'.
+    # Fast path: every run has length 1, so interleave the letters with '1's.
     # The C-level map exits at the first repeated neighbour on general lines.
     if not any(map(eq, d, d[1:])):
-        return d.decode('ascii').translate(TABLE).encode('ascii')
+        out = bytearray(b'1') * (2 * n)
+        out[::2] = d
+        return out
     # General path: one tight Python loop, locals only, precomputed counts.
     s = d.decode('ascii')
     out = []
