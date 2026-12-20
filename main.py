@@ -20,8 +20,11 @@ def encode(data):
             and d[(3 * n) >> 2] == b0 and d.count(b0) == n):
         return d[:1] + str(n).encode('ascii')
     # Fast path: every run has length 1, so interleave the letters with '1's.
-    # The C-level map exits at the first repeated neighbour on general lines.
-    if not any(map(eq, d, d[1:])):
+    # Walk neighbours with a second iterator (no input-sized slice copy); the
+    # C-level map exits at the first repeated neighbour on general lines.
+    it = iter(d)
+    next(it)
+    if not any(map(eq, d, it)):
         out = bytearray(b'1') * (2 * n)
         out[::2] = d
         return out
