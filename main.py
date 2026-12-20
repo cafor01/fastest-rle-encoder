@@ -2,6 +2,7 @@
 writes its run-length encoding to the output dir under the same case id."""
 
 import os
+from operator import eq
 
 ALPHABET = 'abcdefghijklmnopqrstuvwxyz'
 TABLE = {ord(c): c + '1' for c in ALPHABET}
@@ -10,21 +11,25 @@ CLEN = 1000
 
 
 def encode(data):
-    s = data.rstrip(b'\r\n').decode('ascii')
-    n = len(s)
+    d = data.rstrip(b'\r\n')
+    n = len(d)
     if not n:
         return b''
-    c0 = s[0]
-    # Fast path: the whole line is one run.
-    if s.count(c0) == n:
-        return (c0 + str(n)).encode('ascii')
+    b0 = d[0]
+    # Fast path: the whole line is one run. Sample a few positions first so
+    # multi-run lines skip the full count scan almost every time.
+    if (d[-1] == b0 and d[n >> 1] == b0 and d[n >> 2] == b0
+            and d[(3 * n) >> 2] == b0 and d.count(b0) == n):
+        return d[:1] + str(n).encode('ascii')
     # Fast path: every run has length 1, so map each letter to letter + '1'.
-    if not any(map(str.__eq__, s, s[1:])):
-        return s.translate(TABLE).encode('ascii')
+    # The C-level map exits at the first repeated neighbour on general lines.
+    if not any(map(eq, d, d[1:])):
+        return d.decode('ascii').translate(TABLE).encode('ascii')
     # General path: one tight Python loop, locals only, precomputed counts.
+    s = d.decode('ascii')
     out = []
     ap = out.append
-    last = c0
+    last = s[0]
     cnt = 0
     counts = COUNTS
     clen = CLEN
